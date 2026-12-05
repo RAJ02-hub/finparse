@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "finparse"
+version = "0.1.0"
+description = "Financial table extraction from images, trained with a verifiable SEC XBRL fact reward"
+requires-python = ">=3.10"
+# Core = parser + scorer only, so baselines and tests install in seconds.
+dependencies = ["rapidfuzz==3.14.7"]
+
+# Heavy stacks live in extras and go in separate Colab runtimes:
+# vLLM pins its own torch, so never install [train] and [serve] together.
+# Versions are the latest on PyPI as of 2026-12-05; after the first working
+# Colab run, `pip freeze > requirements-<extra>.lock` and do not upgrade.
+[project.optional-dependencies]
+train = [
+  "unsloth==2026.12.3",
+  "trl==1.19.0",
+  "transformers==5.26.0",
+  "peft==0.22.0",
+  "datasets",
+  "pillow",
+]
+serve = ["vllm==0.34.0", "openai", "pillow"]
+eval = ["numpy", "scipy", "pandas", "matplotlib"]
+data = ["edgartools", "playwright", "beautifulsoup4", "lxml", "albumentations", "pillow"]
+dev = ["pytest==9.1.1"]
+
+[tool.setuptools]
+packages = ["finparse"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

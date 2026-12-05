@@ -1,0 +1,16 @@
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/
+*.ipynb_checkpoints
+# data and checkpoints stay out of git (Hub / Drive)
+data/raw/
+data/cache/
+img/
+img_deg/
+*.jsonl
+!tests/fixtures/*.jsonl
+checkpoints/
+outputs/
+wandb/
+.env
