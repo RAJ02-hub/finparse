@@ -1,6 +1,6 @@
 #!/bin/bash
 # Full SFT run on one A100 40GB. Submit from a Jupyter terminal:
-#   sbatch hpc/sft.sbatch            (optionally: sbatch --export=ALL,RUN=sft2,EXTRA="--clean-only" hpc/sft.sbatch)
+#   cd ~/finparse-work/finparse && sbatch hpc/sft.sbatch            (optionally: sbatch --export=ALL,RUN=sft2,EXTRA="--clean-only" hpc/sft.sbatch)
 # Watch:  squeue -u $USER      tail -f logs/sft-<jobid>.out
 #SBATCH --job-name=finparse-sft
 #SBATCH --account=csci_ga_3033_91-2026fa
