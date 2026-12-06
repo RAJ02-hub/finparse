@@ -1,4 +1,4 @@
-.PHONY: install test crawl crawl-sample extract data-sample sft grpo serve bench eval reproduce demo
+.PHONY: install test crawl crawl-sample extract render data-sample sft grpo serve bench eval reproduce demo
 
 install:      ## core + tests
 	pip install -e ".[dev]"
@@ -16,7 +16,10 @@ crawl-sample:
 extract:
 	python data/extract.py
 
-data-sample:  ; @echo "TODO: crawl-sample, extract, then python data/render.py"
+render:       ## needs: playwright install chromium
+	python data/render.py
+
+data-sample:  ; @echo "TODO: crawl-sample, extract, render"
 sft:          ; @echo "TODO (Raj): python train/sft.py --config train/configs/sft.yaml"
 grpo:         ; @echo "TODO (Raj): python train/grpo.py --config train/configs/grpo.yaml"
 serve:        ; @echo "TODO (Raj): bash serve/launch_vllm.sh"
