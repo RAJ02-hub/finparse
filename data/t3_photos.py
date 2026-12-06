@@ -92,7 +92,13 @@ def ingest(data: Path, photos: Path, out: Path, img_root: Path | None, max_side:
     files = [p for p in photos.iterdir() if p.suffix.lower() in (".jpg", ".jpeg", ".png")]
     if any(p.suffix.lower() in (".heic", ".heif") for p in photos.iterdir()):
         print("note: HEIC photos found and skipped; export them as JPEG (see docs)")
-    files.sort(key=lambda p: (_taken_at(p) or "~", p.name))
+    import re
+    if files and all(re.match(r"\d+", p.stem) for p in files):
+        files.sort(key=lambda p: int(re.match(r"\d+", p.stem).group()))   # renamed 01.jpg..30.jpg: trust the names
+        print("ordering photos by the number in their file name")
+    else:
+        files.sort(key=lambda p: (_taken_at(p) or "~", p.name))           # else by time taken
+        print("ordering photos by time taken (EXIF), then file name")
     if len(files) != len(manifest):
         print(f"WARNING: {len(files)} photos but {len(manifest)} pages; matching the first "
               f"{min(len(files), len(manifest))} in order")
