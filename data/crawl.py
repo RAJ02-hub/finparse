@@ -67,13 +67,17 @@ class FilingRef:
 # ---------------------------------------------------------------------------
 
 def fiscal_year_from_period(report_date: str) -> int:
-    """Fiscal year label from the period end date.
+    """Approximate fiscal-year label from the period end date, used only to
+    pick one filing per year.
 
-    Retailers on a 52/53-week year end on the Saturday nearest January 31 and
-    name the year after the calendar year in which most of it fell (period end
-    2025-02-01 is "fiscal 2024"). A March 31 year end is named after its end
-    year (e.l.f. "fiscal 2025" ends 2025-03-31). This is only a first guess for
-    crawling; data/extract.py takes the year from the table header.
+    Companies with a year ending in late January or early February do not
+    agree on naming: Target and Home Depot name it after the start year
+    (period end 2025-02-01 is "fiscal 2024"), NVIDIA and Walmart after the
+    end year (2025-01-26 is "fiscal 2025"). The rule below uses the start
+    year; selection is unaffected because each company still gets its three
+    most recent consecutive years. The authoritative label is
+    dei:DocumentFiscalYearFocus, read by data/extract.py, and column years
+    always come from the table header.
     """
     y, m, d = int(report_date[:4]), int(report_date[5:7]), int(report_date[8:10])
     return y - 1 if (m == 1 or (m == 2 and d <= 7)) else y
