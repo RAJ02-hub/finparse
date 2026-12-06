@@ -28,6 +28,7 @@ def test_operations_table_labels():
         ("Restructuring", 2024): -12.0,                     # "(" in the previous cell
         ("Other expense", 2024): -5.0, ("Other expense", 2023): 3.0,   # "(" inside a span
         ("Diluted EPS", 2024): 1.23, ("Diluted EPS", 2023): 0.45,
+        ("Total unrealized gains on available-for-sale securities, net", 2024): 7.0,   # wrapped label joined
     }
     eps = next(f for f in r["facts"] if f["row"] == "Diluted EPS")
     assert eps["unit"] == "USD/shares"

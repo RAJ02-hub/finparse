@@ -49,3 +49,26 @@ D = '/content/drive/MyDrive/finparse'
 ```
 
 Reference run (Dec 6, 2026): 627 filings from 210 companies; 9,883 tables and 260,348 labeled numbers before the label fixes in commit 97a52d1.
+
+## Cell 5: label and crop fixes from the 12-image spot check (Dec 6)
+
+Joins labels that wrap onto two rows, and re-renders only the images whose
+heading crop swallowed a page of prose. Everything else is reused.
+
+```python
+!python data/extract.py --raw {D}/raw --out {D}/tables.jsonl --workers 2
+!python data/render.py --tables {D}/tables.jsonl --raw {D}/raw --out {D}/rendered --reuse-from {D}/rendered/rendered.jsonl
+!python data/split.py --records {D}/rendered/rendered_v2.jsonl --out {D}
+!python data/augment.py --split-dir {D} --img-root {D}/rendered
+```
+
+## Cell 6: training (GPU runtime, L4 or A100)
+
+```python
+!pip install -q unsloth==2026.12.3 trl==1.19.0
+!mkdir -p /content/rendered && cp -r {D}/rendered/img {D}/rendered/img_deg /content/rendered/   # local disk is much faster than Drive
+# zero-shot base model on 30 validation tables (the feasibility check)
+!python train/sft.py --data {D} --img-root /content/rendered --out {D}/runs/base --eval-only --eval-n 30
+# 10-step smoke test of SFT
+!python train/sft.py --data {D} --img-root /content/rendered --out {D}/runs/smoke --max-steps 10 --eval-n 5
+```

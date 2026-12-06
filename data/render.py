@@ -34,7 +34,7 @@ _SCALE_WORDS = re.compile(r"thousand|million|billion", re.I)
 # Runs in the page. Mirrors heading_blocks() in extract.py, plus a pixel-gap
 # limit so a page footer two screens above is not pulled into the crop.
 _LOCATE_JS = r"""
-([idx, maxBlocks, maxGap]) => {
+([idx, maxBlocks, maxGap, maxBlockH, maxHeadH]) => {
   const tables = document.querySelectorAll('table');
   const table = tables[idx];
   if (!table) return {error: 'no_table', n_tables: tables.length};
@@ -55,6 +55,8 @@ _LOCATE_JS = r"""
       if (txt && visible(sib)) {
         const r = rect(sib);
         if (top - (r.y + r.h) > maxGap) break outer;
+        if (r.h > maxBlockH) break outer;             // a whole page of prose, not a heading
+        if (t.y - r.y > maxHeadH) break outer;        // heading area would get too tall
         blocks.push({text: txt, ...r});
         top = Math.min(top, r.y);
         if (blocks.length >= maxBlocks) break outer;
@@ -105,11 +107,12 @@ def render_filing(page, html_path: Path, records: list[dict], out_dir: Path, arg
     out = []
     for rec in records:
         img_path = out_dir / rec["image"]
-        if img_path.exists() and not args.overwrite:
+        if img_path.exists() and not getattr(args, "render_overwrite", args.overwrite):
             stats["skipped_existing"] += 1
             out.append(rec)
             continue
-        loc = page.evaluate(_LOCATE_JS, [rec["table_idx"], args.max_blocks, args.max_gap])
+        loc = page.evaluate(_LOCATE_JS, [rec["table_idx"], args.max_blocks, args.max_gap,
+                                         args.max_block_px, args.max_heading_px])
         if "error" in loc:
             stats["fail_" + loc["error"]] += 1
             continue
@@ -145,6 +148,13 @@ def main(argv=None) -> int:
     ap.add_argument("--max-side", type=int, default=1280, help="long side cap (~800 visual tokens)")
     ap.add_argument("--max-blocks", type=int, default=3)
     ap.add_argument("--max-gap", type=int, default=120, help="px between heading blocks and table")
+    ap.add_argument("--max-block-px", type=int, default=160, help="skip heading blocks taller than this")
+    ap.add_argument("--max-heading-px", type=int, default=260, help="cap on heading height above the table")
+    ap.add_argument("--reuse-from", type=Path, default=None,
+                    help="previous rendered.jsonl: keep its images (with fresh labels from --tables) "
+                         "unless their heading was too long; only those get re-rendered")
+    ap.add_argument("--redo-heading-chars", type=int, default=1500,
+                    help="with --reuse-from: re-render images whose captured heading text exceeds this")
     ap.add_argument("--timeout-ms", type=int, default=120_000)
     ap.add_argument("--chrome", default=None, help="path to a Chrome binary instead of Playwright's")
     ap.add_argument("--overwrite", action="store_true")
@@ -158,11 +168,23 @@ def main(argv=None) -> int:
             by_source[r["source"]].append(r)
     sources = list(by_source)[: args.limit_filings]
     args.out.mkdir(parents=True, exist_ok=True)
-    out_path = args.out / "rendered.jsonl"
+    out_path = args.out / ("rendered_v2.jsonl" if args.reuse_from else "rendered.jsonl")
     done = set()
     if out_path.exists() and not args.overwrite:
         done = {json.loads(l)["source"] for l in open(out_path) if l.strip()}
+    prev = {}
+    if args.reuse_from:
+        for l in open(args.reuse_from):
+            if l.strip():
+                r = json.loads(l)
+                if sum(len(h) for h in r.get("heading", [])) <= args.redo_heading_chars:
+                    prev[r["id"]] = r
+        print(f"reusing up to {len(prev)} images from {args.reuse_from}")
+        render_overwrite = True    # anything not reused is stale or new: always (re)draw it
+    else:
+        render_overwrite = args.overwrite
 
+    args.render_overwrite = render_overwrite if args.reuse_from else args.overwrite
     from playwright.sync_api import sync_playwright
 
     stats: Counter = Counter()
@@ -177,8 +199,16 @@ def main(argv=None) -> int:
             if src in done:
                 stats["filings_already_done"] += 1
                 continue
+            todo, reused = [], []
+            for r in by_source[src]:
+                old = prev.get(r["id"])
+                if old and (args.out / r["image"]).exists():
+                    reused.append({**r, "heading": old["heading"], "width": old["width"], "height": old["height"]})
+                else:
+                    todo.append(r)
+            stats["reused"] += len(reused)
             try:
-                recs = render_filing(page, args.raw / src, by_source[src], args.out, args, stats)
+                recs = reused + (render_filing(page, args.raw / src, todo, args.out, args, stats) if todo else [])
             except Exception as e:  # noqa: BLE001
                 log.warning("%s failed: %s", src, e)
                 stats["filing_failed"] += 1
