@@ -127,7 +127,7 @@ def main(argv=None) -> int:
         max_steps=args.max_steps,
         learning_rate=args.lr,
         lr_scheduler_type="cosine",
-        warmup_ratio=0.03,
+        warmup_steps=0.03,  # transformers 5: a float < 1 here means a ratio of total steps
         weight_decay=0.01,
         optim="adamw_8bit",
         bf16=bf16, fp16=not bf16,
