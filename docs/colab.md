@@ -65,7 +65,7 @@ heading crop swallowed a page of prose. Everything else is reused.
 ## Cell 6: training (GPU runtime, L4 or A100)
 
 ```python
-!pip install -q unsloth==2026.12.3 trl==1.19.0
+!pip install -q unsloth==2026.12.3
 !mkdir -p /content/rendered && cp -r {D}/rendered/img {D}/rendered/img_deg /content/rendered/   # local disk is much faster than Drive
 # zero-shot base model on 30 validation tables (the feasibility check)
 !python train/sft.py --data {D} --img-root /content/rendered --out {D}/runs/base --eval-only --eval-n 30
