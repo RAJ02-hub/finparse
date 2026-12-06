@@ -11,6 +11,7 @@
 #SBATCH --time=06:00:00
 #SBATCH --output=logs/sft-%j.out
 set -euo pipefail
+export PYTHONUNBUFFERED=1   # write log lines immediately, not in big buffered chunks
 BASE=${FINPARSE_HOME:-$HOME/finparse-work}
 RUN=${RUN:-sft1}
 DATA=${DATA:-$BASE/data}
