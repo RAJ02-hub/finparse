@@ -264,6 +264,16 @@ def extract_table(table, units, contexts, stats: Counter) -> dict | None:
                 continue                    # "$" or a stray symbol before the number
             label = t
             break
+        # A long label wrapped onto two rows: the first row holds only text
+        # ("Total unrealized (losses) gains on available-for-sale") and this
+        # row continues it in lower case ("securities, net"). Join them so
+        # the label matches what a reader sees.
+        if label and label[0].islower() and r_idx > 0:
+            prev = rows[r_idx - 1]
+            prev_text = text_of(prev)
+            if prev_text and prev.find(f".//{IX}nonFraction") is None and not prev_text.endswith(":"):
+                label = f"{prev_text} {label}"
+                stats["label_wrapped_joined"] += 1
         for el in tr.iter(IX + "nonFraction"):
             if el.getparent() is not None and el.getparent().tag == IX + "nonFraction":
                 continue                        # nested tag: outer one carries the value

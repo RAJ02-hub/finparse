@@ -123,9 +123,11 @@ def main(argv=None) -> int:
             if not make:
                 continue
             out = args.img_root / r["image_degraded"]
-            if not out.exists():
+            src = args.img_root / r["image"]
+            # Regenerate when missing or older than its clean image (the clean one was re-rendered).
+            if not out.exists() or out.stat().st_mtime < src.stat().st_mtime:
                 out.parent.mkdir(parents=True, exist_ok=True)
-                degrade(Image.open(args.img_root / r["image"]), rng).save(out)
+                degrade(Image.open(src), rng).save(out)
             if split == "train":
                 r["train_image"] = r["image_degraded"]
             n_deg += 1
