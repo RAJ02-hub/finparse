@@ -9,6 +9,6 @@ mkdir -p "$BASE" && cd "$BASE"
 python3 -m venv "$BASE/env"
 source "$BASE/env/bin/activate"
 pip install -U pip
-pip install -e "finparse[dev]" unsloth==2026.12.3 trl==1.19.0 huggingface_hub pillow numpy
+pip install -e "finparse[dev]" unsloth==2026.12.3 huggingface_hub pillow numpy
 python -c "import torch, sys; print('python', sys.version.split()[0], 'torch', torch.__version__)"
 echo "done. activate later with: source $BASE/env/bin/activate"

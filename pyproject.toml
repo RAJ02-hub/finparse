@@ -16,10 +16,9 @@ dependencies = ["rapidfuzz==3.14.7"]
 # Colab run, `pip freeze > requirements-<extra>.lock` and do not upgrade.
 [project.optional-dependencies]
 train = [
+  # Pin only Unsloth: it caps trl (<=1.15) and transformers (<=5.17) itself,
+  # so pinning those separately caused a ResolutionImpossible on Colab.
   "unsloth==2026.12.3",
-  "trl==1.19.0",
-  "transformers==5.26.0",
-  "peft==0.22.0",
   "datasets",
   "pillow",
 ]
