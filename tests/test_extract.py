@@ -32,7 +32,9 @@ def test_operations_table_labels():
     eps = next(f for f in r["facts"] if f["row"] == "Diluted EPS")
     assert eps["unit"] == "USD/shares"
     assert stats["drop_dash_zero"] == 1 and stats["drop_not_annual"] == 1
-    assert stats["table_not_year_columns"] == 1
+    assert stats["table_no_header_years"] == 1           # segment columns, no year in header
+    assert stats["drop_no_row"] == 1                      # row whose only "label" is "$"
+    assert all(f["row"] != "$" for f in r["facts"])
 
 
 def test_extracted_record_scores_perfectly_against_its_own_target():

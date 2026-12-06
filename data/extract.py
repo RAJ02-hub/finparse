@@ -11,7 +11,7 @@ For every <table> in the inline-XBRL document we collect the visible
     scale   the tag's ``scale`` attribute
     unit    USD, USD/shares, shares, pure, ...
 
-A table is kept when, after filtering facts, it has at least --min-facts
+A table is kept when its header shows at least one year and, after filtering facts, it has at least --min-facts
 facts, at most --max-rows rows, a single USD scale, and (if that scale is not
 0) the words thousand/million/billion appear in the table or in the heading
 blocks above it, so the scale is learnable from the pixels.
@@ -24,7 +24,7 @@ Facts that are dropped, with the reason counted in the stats:
   dash_zero    ixt:fixed-zero, shown as a dash; the model should leave the
                cell empty, so there is nothing to score
   not_numeric  number words ("three") or text that is not a plain number
-  no_row       the row has no label cell
+  no_row       the row has no label cell ("$" and bare years are not labels)
   off_scale    USD fact whose scale differs from the table scale
 
     python data/extract.py --raw data/raw --out data/tables.jsonl
@@ -61,8 +61,12 @@ N_HEADING_BLOCKS = 3
 # Small helpers
 # ---------------------------------------------------------------------------
 
+_ZW = dict.fromkeys(map(ord, "\u200b\u200c\u200d\ufeff"), None)
+_NOT_A_LABEL = re.compile(r"^[\W_]*$|^(19|20)\d{2}$")   # "$", "(", "—", or a bare year
+
+
 def text_of(el) -> str:
-    return _WS.sub(" ", "".join(el.itertext())).strip()
+    return _WS.sub(" ", "".join(el.itertext()).translate(_ZW)).strip()
 
 
 def _local(qname: str) -> str:
@@ -240,6 +244,11 @@ def extract_table(table, units, contexts, stats: Counter) -> dict | None:
     first_tagged = rows.index(tagged[0])
     spans = header_year_spans(rows[:first_tagged])
     header_years = [y for _, _, y in spans]
+    if not spans:
+        # No year printed above the columns (maturity schedules, single-date
+        # notes): the year in the label would not be visible in the image.
+        stats["table_no_header_years"] += 1
+        return None
 
     raw = []
     for r_idx, tr in enumerate(rows):
@@ -247,9 +256,14 @@ def extract_table(table, units, contexts, stats: Counter) -> dict | None:
         label = ""
         for td in tr.iter(XHTML + "td", XHTML + "th"):
             t = text_of(td)
-            if t:
-                label = t if td.find(f".//{IX}nonFraction") is None else ""
-                break
+            if not t:
+                continue
+            if td.find(f".//{IX}nonFraction") is not None:
+                break                       # reached the numbers: no label in this row
+            if _NOT_A_LABEL.match(t):
+                continue                    # "$" or a stray symbol before the number
+            label = t
+            break
         for el in tr.iter(IX + "nonFraction"):
             if el.getparent() is not None and el.getparent().tag == IX + "nonFraction":
                 continue                        # nested tag: outer one carries the value
