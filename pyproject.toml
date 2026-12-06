@@ -25,7 +25,7 @@ train = [
 ]
 serve = ["vllm==0.34.0", "openai", "pillow"]
 eval = ["numpy", "scipy", "pandas", "matplotlib"]
-data = ["edgartools", "playwright", "beautifulsoup4", "lxml", "albumentations", "pillow"]
+data = ["edgartools==6.5.0", "playwright", "beautifulsoup4", "lxml", "albumentations", "pillow"]
 dev = ["pytest==9.1.1"]
 
 [tool.setuptools]
