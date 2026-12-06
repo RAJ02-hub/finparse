@@ -20,7 +20,7 @@ train.jsonl, val.jsonl, test.jsonl                               (split.py, augm
 from google.colab import drive
 drive.mount('/content/drive')
 %cd /content
-!git clone <repo-url> finparse        # or upload and untar a snapshot
+!git clone https://github.com/RAJ02-hub/finparse   # later updates: %cd /content/finparse then !git pull
 %cd /content/finparse
 !pip install -q -e ".[dev]" edgartools==6.5.0 playwright pillow numpy lxml
 !playwright install --with-deps chromium
