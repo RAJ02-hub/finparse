@@ -18,5 +18,7 @@ source "$BASE/env/bin/activate"
 cd "$BASE/finparse"
 mkdir -p logs
 nvidia-smi
+# Fail fast (and stop burning GPU time) if PyTorch cannot use the GPU, e.g. driver too old for its CUDA build.
+python -c "import torch; ok = torch.cuda.is_available(); print('torch', torch.__version__, 'cuda', torch.version.cuda, 'GPU visible:', ok); raise SystemExit(0 if ok else 1)"
 python train/sft.py --data "$DATA" --img-root "$DATA/rendered" --out "$BASE/runs/$RUN" \
     --batch 4 --grad-accum 4 --eval-n 100 ${EXTRA:-}
