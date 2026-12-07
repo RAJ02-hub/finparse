@@ -36,7 +36,8 @@ deactivate
 source "$BASE/env-serve/bin/activate"
 for s in $SYSTEMS; do
   case $s in
-    base) M=Qwen/Qwen3-VL-4B-Instruct ;;
+    base)   M=Qwen/Qwen3-VL-4B-Instruct ;;
+    base8b) M=Qwen/Qwen3-VL-8B-Instruct ;;   # zero-shot size reference
     *)    M=$BASE/runs/${RUN[$s]}/merged ;;
   esac
   python eval/run_eval.py --model "$M" --name "$s" --data "$DATA" --img-root "$DATA/rendered" \
@@ -50,6 +51,6 @@ if [[ " $SYSTEMS " == *" $BEST "* ]] && [ "$BEST" != base ]; then
 fi
 
 # 3) statistics over every system evaluated so far (also earlier jobs)
-ALL=$(for s in base sft sft_fp8 grpo grpo_fp8; do if [ -d "$OUT/$s" ]; then printf "%s," $s; fi; done)
+ALL=$(for s in base base8b sft sft_fp8 grpo grpo_fp8; do if [ -d "$OUT/$s" ]; then printf "%s," $s; fi; done)
 python eval/stats.py --runs "$OUT" --systems "${ALL%,}" --sets test,test_deg,t3 \
-    --compare "grpo:sft,sft:base,grpo:base,sft_fp8:sft,grpo_fp8:grpo" --out "$OUT/results.md"
+    --compare "grpo:sft,sft:base,grpo:base,sft:base8b,sft_fp8:sft,grpo_fp8:grpo" --out "$OUT/results.md"
