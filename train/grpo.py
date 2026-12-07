@@ -11,8 +11,8 @@ Why GRPO here
 
 What it does
   * loads the 4-bit base + the SFT LoRA adapter (trainable),
-  * picks training tables with at most --max-rows rows (short answers keep
-    sampling cheap),
+  * picks training tables where SFT still makes mistakes: 10-40 rows, degraded
+    images (on short clean tables every sample scores 1.0 and GRPO learns nothing),
   * runs TRL's GRPOTrainer with finparse.score.grpo_reward,
   * saves the adapter and scores it on validation tables, same as sft.py.
 
@@ -43,12 +43,16 @@ def parse_args(argv=None):
     ap.add_argument("--img-root", type=Path, required=True)
     ap.add_argument("--sft-adapter", type=Path, required=True, help="adapter folder written by sft.py")
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--max-rows", type=int, default=15, help="only tables with at most this many rows")
+    ap.add_argument("--min-rows", type=int, default=10, help="skip short tables: SFT already gets them all right")
+    ap.add_argument("--max-rows", type=int, default=40, help="only tables with at most this many rows")
+    ap.add_argument("--clean-too", action="store_true",
+                    help="also use clean images (default: degraded only, where SFT still makes mistakes)")
     ap.add_argument("--max-prompt-tokens", type=int, default=2048, help="skip images with more visual tokens")
     ap.add_argument("--n-train", type=int, default=1200, help="training tables sampled (one pass at most)")
     ap.add_argument("--num-generations", type=int, default=6, help="G: answers sampled per table")
     ap.add_argument("--prompts-per-step", type=int, default=4)
-    ap.add_argument("--max-new-tokens", type=int, default=640)
+    ap.add_argument("--max-new-tokens", type=int, default=1024)
+    ap.add_argument("--micro-batch", type=int, default=2, help="completions per forward/backward pass (memory)")
     ap.add_argument("--temperature", type=float, default=1.0)
     ap.add_argument("--lr", type=float, default=5e-6)
     ap.add_argument("--beta", type=float, default=0.0, help="KL coefficient; 0 = no reference model")
@@ -70,11 +74,19 @@ def build_dataset(args):
     from datasets import Dataset, Image
 
     train = load_split(args.data / "train.jsonl")
+    # Smoke test lesson: on short clean tables all G samples score 1.0, the group has
+    # zero variance, the advantage is 0 and nothing is learned. So train where the SFT
+    # model still errs: longer tables, degraded images.
+    def degraded(r):
+        return r.get("train_image") and r["train_image"] != r["image"]
     pool = [r for r in train
-            if n_rows(r) <= args.max_rows and estimate_tokens(r) <= args.max_prompt_tokens + args.max_new_tokens]
+            if args.min_rows <= n_rows(r) <= args.max_rows
+            and (args.clean_too or degraded(r))
+            and estimate_tokens(r) <= args.max_prompt_tokens + args.max_new_tokens]
     random.Random(args.seed).shuffle(pool)
     pool = pool[: args.n_train]
-    print(f"GRPO pool: {len(pool)} tables (<= {args.max_rows} rows) out of {len(train)}")
+    print(f"GRPO pool: {len(pool)} tables ({args.min_rows}-{args.max_rows} rows, "
+          f"{'all' if args.clean_too else 'degraded'} images) out of {len(train)}")
     prompt = [
         {"role": "system", "content": [{"type": "text", "text": SYSTEM_PROMPT}]},
         {"role": "user", "content": [{"type": "image"}, {"type": "text", "text": USER_PROMPT}]},
@@ -137,9 +149,10 @@ def main(argv=None) -> int:
         warmup_steps=0.05, lr_scheduler_type="cosine",
         optim="adamw_8bit",
         bf16=bf16, fp16=not bf16,
-        # TRL counts completions, not prompts: G completions per table.
-        per_device_train_batch_size=G,
-        gradient_accumulation_steps=args.prompts_per_step,
+        # TRL counts completions, not prompts: prompts_per_step * G completions per step,
+        # processed micro_batch at a time (the smoke test peaked at 38.8 of 40 GB with 6).
+        per_device_train_batch_size=args.micro_batch,
+        gradient_accumulation_steps=args.prompts_per_step * G // args.micro_batch,
         num_generations=G,
         max_prompt_length=None,            # never cut image tokens out of the prompt
         max_completion_length=args.max_new_tokens,
@@ -172,6 +185,9 @@ def main(argv=None) -> int:
            "peak_mem_gb": torch.cuda.max_memory_reserved() / 2**30,
            "reward_first10": sum(rewards[:10]) / max(1, len(rewards[:10])),
            "reward_last10": sum(rewards[-10:]) / max(1, len(rewards[-10:])),
+           # share of groups where all G answers scored the same (no learning signal)
+           "frac_reward_zero_std": sum(h["frac_reward_zero_std"] for h in hist if "frac_reward_zero_std" in h)
+                                   / max(1, sum(1 for h in hist if "frac_reward_zero_std" in h)),
            "gpu": torch.cuda.get_device_name(0)}
     print(json.dumps(run, indent=2))
     (args.out / "train_summary.json").write_text(json.dumps(run, indent=2))
