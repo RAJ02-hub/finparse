@@ -126,7 +126,7 @@ def main(argv=None) -> int:
                 lo, hi = ci(bootstrap(groups, delta, a.n_boot))
                 ao, bo, p = mcnemar(ra, rb)
                 lines.append(f"| {A} vs {B} | {st} | {100 * d:+.2f} | [{100 * lo:+.2f}, {100 * hi:+.2f}] | "
-                             f"{ao} | {bo} | {p:.2g} |")
+                             f"{ao} | {bo} | {(f'{p:.2g}' if p > 0 else '< 1e-300')} |")
     text = "\n".join(lines)
     print(text)
     if a.out:
