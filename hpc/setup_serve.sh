@@ -7,6 +7,7 @@ set -euo pipefail
 BASE=${FINPARSE_HOME:-$HOME/finparse-work}
 export PATH="$HOME/.local/bin:$PATH"
 cd "$BASE"
+rm -rf "$BASE/env-serve"                 # start clean if a previous attempt was interrupted
 uv venv --python 3.12 "$BASE/env-serve"
 source "$BASE/env-serve/bin/activate"
 uv pip install vllm==0.34.0 openai pillow -e finparse
