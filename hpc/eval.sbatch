@@ -50,6 +50,6 @@ if [[ " $SYSTEMS " == *" $BEST "* ]] && [ "$BEST" != base ]; then
 fi
 
 # 3) statistics over every system evaluated so far (also earlier jobs)
-ALL=$(for s in base sft sft_fp8 grpo grpo_fp8; do [ -d "$OUT/$s" ] && printf "%s," $s; done)
+ALL=$(for s in base sft sft_fp8 grpo grpo_fp8; do if [ -d "$OUT/$s" ]; then printf "%s," $s; fi; done)
 python eval/stats.py --runs "$OUT" --systems "${ALL%,}" --sets test,test_deg,t3 \
     --compare "grpo:sft,sft:base,grpo:base,sft_fp8:sft,grpo_fp8:grpo" --out "$OUT/results.md"
