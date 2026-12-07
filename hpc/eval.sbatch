@@ -1,7 +1,8 @@
 #!/bin/bash
 # Merge adapters, then evaluate every system on the test sets with vLLM, then stats.
 #   cd ~/finparse-work/finparse && sbatch hpc/eval.sbatch
-#   options: SYSTEMS="base sft grpo" (which to evaluate), SETS=test,test_deg,t3, LIMIT=50 (quick check)
+#   options: SYSTEMS="base sft grpo" (which to evaluate), SETS="test test_deg t3", LIMIT=50 (quick check)
+#   (separate with SPACES: sbatch --export splits its own list on commas)
 #SBATCH --job-name=finparse-eval
 #SBATCH --account=csci_ga_3033_91-2026fa
 #SBATCH --partition=c12m85-a100-1
@@ -15,7 +16,7 @@ export PYTHONUNBUFFERED=1
 BASE=${FINPARSE_HOME:-$HOME/finparse-work}
 DATA=${DATA:-$BASE/data}
 SYSTEMS=${SYSTEMS:-"base sft grpo"}
-SETS=${SETS:-test,test_deg,t3}
+SETS=$(echo ${SETS:-test test_deg t3} | tr ' ' ',')
 LIM=${LIMIT:+--limit $LIMIT}
 OUT=$BASE/runs/eval
 cd "$BASE/finparse"
@@ -48,6 +49,7 @@ if [[ " $SYSTEMS " == *" $BEST "* ]] && [ "$BEST" != base ]; then
       --data "$DATA" --img-root "$DATA/rendered" --out "$OUT" --sets test $LIM
 fi
 
-# 3) statistics
-python eval/stats.py --runs "$OUT" --systems "$(echo $SYSTEMS | tr ' ' ',')${BEST:+,${BEST}_fp8}" \
-    --sets "$SETS" --compare "grpo:sft,sft:base,${BEST}_fp8:${BEST}" --out "$OUT/results.md"
+# 3) statistics over every system evaluated so far (also earlier jobs)
+ALL=$(for s in base sft sft_fp8 grpo grpo_fp8; do [ -d "$OUT/$s" ] && printf "%s," $s; done)
+python eval/stats.py --runs "$OUT" --systems "${ALL%,}" --sets test,test_deg,t3 \
+    --compare "grpo:sft,sft:base,grpo:base,sft_fp8:sft,grpo_fp8:grpo" --out "$OUT/results.md"
