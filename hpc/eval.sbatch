@@ -24,8 +24,8 @@ nvidia-smi --query-gpu=name,memory.total --format=csv || true
 
 # 1) merge adapters (training env), skipped if already merged
 source "$BASE/env/bin/activate"
-declare -A RUN=([sft]=sft1 [grpo]=grpo1)
-for s in sft grpo; do
+declare -A RUN=([sft]=sft1 [grpo]=grpo1 [sftclean]=sft-clean)
+for s in sft grpo sftclean; do
   if [[ " $SYSTEMS " == *" $s "* ]] && [ ! -f "$BASE/runs/${RUN[$s]}/merged/config.json" ]; then
     python train/merge.py --adapter "$BASE/runs/${RUN[$s]}/adapter" --out "$BASE/runs/${RUN[$s]}/merged"
   fi
@@ -51,6 +51,6 @@ if [[ " $SYSTEMS " == *" $BEST "* ]] && [ "$BEST" != base ]; then
 fi
 
 # 3) statistics over every system evaluated so far (also earlier jobs)
-ALL=$(for s in base base8b sft sft_fp8 grpo grpo_fp8; do if [ -d "$OUT/$s" ]; then printf "%s," $s; fi; done)
+ALL=$(for s in base base8b sft sftclean sft_fp8 grpo grpo_fp8; do if [ -d "$OUT/$s" ]; then printf "%s," $s; fi; done)
 python eval/stats.py --runs "$OUT" --systems "${ALL%,}" --sets test,test_deg,t3 \
-    --compare "grpo:sft,sft:base,grpo:base,sft:base8b,sft_fp8:sft,grpo_fp8:grpo" --out "$OUT/results.md"
+    --compare "grpo:sft,sft:base,grpo:base,sft:base8b,sft:sftclean,sft_fp8:sft,grpo_fp8:grpo" --out "$OUT/results.md"
