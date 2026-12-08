@@ -45,7 +45,7 @@ for s in $SYSTEMS; do
 done
 # FP8 ablation on the best fine-tuned model (weights quantized to FP8 at load time)
 BEST=$([[ " $SYSTEMS " == *" grpo "* ]] && echo grpo || echo sft)
-if [[ " $SYSTEMS " == *" $BEST "* ]] && [ "$BEST" != base ]; then
+if [[ " $SYSTEMS " == *" $BEST "* ]] && [ ! -f "$OUT/${BEST}_fp8/test_summary.json" ]; then
   python eval/run_eval.py --model "$BASE/runs/${RUN[$BEST]}/merged" --name "${BEST}_fp8" --quantization fp8 \
       --data "$DATA" --img-root "$DATA/rendered" --out "$OUT" --sets test $LIM
 fi
