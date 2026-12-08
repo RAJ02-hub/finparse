@@ -33,8 +33,9 @@ def main(argv=None) -> int:
     ap.add_argument("--per-type", type=int, default=3)
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
-    recs = {json.loads(l)["id"]: json.loads(l) for l in open(a.data / "test.jsonl")}
-    key = "image" if a.set == "test" else "image_degraded"
+    src_file = "t3.jsonl" if a.set == "t3" else "test.jsonl"   # t3: phone photos, images under the data folder
+    recs = {json.loads(l)["id"]: json.loads(l) for l in open(a.data / src_file)}
+    key = "image_degraded" if a.set == "test_deg" else "image"
     (a.out / "img").mkdir(parents=True, exist_ok=True)
     page = ["<html><meta charset='utf-8'><body style='font-family:sans-serif;max-width:1400px;margin:auto'>",
             "<h1>FinParse error gallery</h1>"]
