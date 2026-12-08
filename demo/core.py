@@ -87,7 +87,7 @@ def table_html(text: str, record: dict | None = None) -> tuple[str, dict | None]
         for y in years:
             v, st = r["cells"].get(y, (None, None))
             txt = "" if v is None else (f"({-v:,})" if v < 0 else f"{v:,}")
-            tds.append(f"<td style='text-align:right;padding:3px 8px;background:{color[st]}'>{txt}</td>")
+            tds.append(f"<td style='text-align:right;padding:3px 8px;background:{color[st]};color:#111'>{txt}</td>")
         out.append(f"<tr><td style='padding:3px 8px'>{html.escape(r['label'])}</td>{''.join(tds)}</tr>")
     out.append("</table>")
     if missing:
