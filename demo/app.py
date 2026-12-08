@@ -36,17 +36,27 @@ def summary(m: dict | None) -> str:
 
 def build(a):
     import gradio as gr
+    from PIL import Image
 
     examples = [json.loads(l) for l in open(a.cache / "examples.jsonl")] if a.cache else []
     labels = [f"{i + 1}. {e['company']} ({KIND.get(e['kind'], e['kind'])})" for i, e in enumerate(examples)]
 
     def show(label):
+        try:
+            return _show(label)
+        except Exception as ex:          # show the reason on the page instead of a bare "Error"
+            import traceback
+            traceback.print_exc()
+            msg = f"<pre>{type(ex).__name__}: {ex}</pre>"
+            return None, msg, msg
+
+    def _show(label):
         e = examples[labels.index(label)]
         cols = []
         for name, text in e["outputs"].items():
             h, m = table_html(text, e["record"])
             cols.append(f"<h3>{name}</h3>{summary(m)}{h}")
-        return str(a.cache / e["image"]), cols[0], cols[1]
+        return Image.open(a.cache / e["image"]).convert("RGB"), cols[0], cols[1]   # PIL, not a path: Gradio refuses paths outside its folder
 
     def live(img):
         if img is None:
@@ -68,7 +78,7 @@ def build(a):
         if examples:
             with gr.Tab("Test-set examples"):
                 pick = gr.Dropdown(labels, value=labels[0], label="Example (held-out company)")
-                img = gr.Image(label="Input image", height=420)
+                img = gr.Image(type="pil", label="Input image", height=420)
                 with gr.Row():
                     left, right = gr.HTML(), gr.HTML()
                 pick.change(show, pick, [img, right, left])
@@ -90,7 +100,10 @@ def main(argv=None) -> int:
     ap.add_argument("--port", type=int, default=7860)
     ap.add_argument("--share", action="store_true", help="public gradio.live link (handy on the cluster)")
     a = ap.parse_args(argv)
-    build(a).launch(server_port=a.port, share=a.share)
+    if a.cache:
+        a.cache = a.cache.resolve()
+    build(a).launch(server_port=a.port, share=a.share,
+                    allowed_paths=[str(a.cache)] if a.cache else None)
     return 0
 
 
