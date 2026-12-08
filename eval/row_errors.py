@@ -14,6 +14,9 @@ import json
 from collections import Counter
 from decimal import Decimal
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from finparse.format import parse_output
 from finparse.score import row_similarity
