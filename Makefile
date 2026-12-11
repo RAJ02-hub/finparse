@@ -1,4 +1,6 @@
-.PHONY: install test crawl crawl-sample extract render split augment data-sample sft grpo serve bench eval reproduce demo
+D ?= data
+
+.PHONY: install test crawl crawl-sample extract render split augment data sft grpo merge eval stats demo
 
 install:      ## core + tests
 	pip install -e ".[dev]"
@@ -6,7 +8,6 @@ install:      ## core + tests
 test:
 	python -m pytest -q
 
-# Stubs, filled in as each stage lands.
 crawl:        ## needs EDGAR_IDENTITY="Your Name you@example.com"
 	python data/crawl.py
 
@@ -25,11 +26,23 @@ split:
 augment:
 	python data/augment.py
 
-data-sample:  ; @echo "TODO: crawl-sample, extract, render, split, augment"
-sft:          ; @echo "TODO (Raj): python train/sft.py --config train/configs/sft.yaml"
-grpo:         ; @echo "TODO (Raj): python train/grpo.py --config train/configs/grpo.yaml"
-serve:        ; @echo "TODO (Raj): bash serve/launch_vllm.sh"
-bench:        ; @echo "TODO (Raj): python serve/bench.py"
-eval:         ; @echo "TODO: python eval/run_eval.py"
-reproduce:    ; @echo "TODO: python eval/make_tables.py  (tables + plots from results/predictions only)"
-demo:         ; @echo "TODO (Harshaa): python app/app.py"
+data:         crawl extract render split augment   ## full data pipeline (CPU)
+
+# GPU stages. On NYU HPC these run as Slurm jobs (see hpc/*.sbatch); D = data folder.
+sft:          ## QLoRA SFT of Qwen3-VL-4B
+	python train/sft.py --data $(D) --img-root $(D)/rendered --out runs/sft1
+
+grpo:         ## GRPO on top of the SFT adapter
+	python train/grpo.py --data $(D) --img-root $(D)/rendered --sft-adapter runs/sft1/adapter --out runs/grpo1
+
+merge:        ## merge LoRA into BF16 weights for vLLM
+	python train/merge.py --adapter runs/sft1/adapter --out runs/sft1/merged
+
+eval:         ## score a merged model on the test sets with vLLM
+	python eval/run_eval.py --model runs/sft1/merged --name sft --data $(D) --img-root $(D)/rendered --out runs/eval --sets test,test_deg
+
+stats:        ## results table with cluster-bootstrap CIs and paired tests
+	python eval/stats.py --runs runs/eval --systems base,sft --sets test,test_deg --compare sft:base --out runs/eval/results.md
+
+demo:         ## offline demo from a cached example pack
+	python demo/app.py --cache demo_cache
