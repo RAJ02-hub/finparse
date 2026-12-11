@@ -1,6 +1,6 @@
 # Contracts
 
-The data side (Harshaa) and the model side (Raj) meet at these two formats. Change them only together, and update `tests/test_score.py` in the same commit.
+The data pipeline and the model side meet at these two formats. Change them only together, and update `tests/test_score.py` in the same commit.
 
 ## Contract 1: dataset record
 
