@@ -42,6 +42,11 @@ def parse_args(argv=None):
     ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--max-len", type=int, default=3072)
     ap.add_argument("--lora-r", type=int, default=16)
+    ap.add_argument("--lora-alpha", type=int, default=None, help="LoRA scale numerator; default = rank (scale 1.0)")
+    ap.add_argument("--no-4bit", action="store_true",
+                    help="ablation: plain LoRA on a 16-bit base instead of QLoRA's 4-bit base")
+    ap.add_argument("--vision", action="store_true",
+                    help="ablation: also put LoRA adapters on the vision encoder (frozen by default)")
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--epochs", type=float, default=1.0)
     ap.add_argument("--max-steps", type=int, default=-1, help="overrides epochs when > 0")
@@ -68,7 +73,7 @@ def main(argv=None) -> int:
 
     model, processor = FastVisionModel.from_pretrained(
         str(args.adapter) if (args.eval_only and args.adapter) else args.model,
-        load_in_4bit=True,
+        load_in_4bit=not args.no_4bit,     # QLoRA: frozen base stored as 4-bit NF4; LoRA: frozen base in BF16
         use_gradient_checkpointing="unsloth",
     )
 
@@ -86,11 +91,11 @@ def main(argv=None) -> int:
 
     model = FastVisionModel.get_peft_model(
         model,
-        finetune_vision_layers=False,      # vision tower frozen
+        finetune_vision_layers=args.vision,  # default False: vision tower frozen
         finetune_language_layers=True,
         finetune_attention_modules=True,
         finetune_mlp_modules=True,
-        r=args.lora_r, lora_alpha=args.lora_r, lora_dropout=0.0, bias="none",
+        r=args.lora_r, lora_alpha=args.lora_alpha or args.lora_r, lora_dropout=0.0, bias="none",
         random_state=args.seed,
     )
     n_train = sum(p.numel() for p in model.parameters() if p.requires_grad)
