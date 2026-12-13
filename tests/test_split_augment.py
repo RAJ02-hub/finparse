@@ -21,5 +21,5 @@ def test_degrade_is_deterministic_and_keeps_size_close():
     im = Image.new("RGB", (1280, 300), "white")
     a = degrade(im, _rng("t1", 0))
     b = degrade(im, _rng("t1", 0))
-    assert list(a.getdata())[:500] == list(b.getdata())[:500]
+    assert a.tobytes() == b.tobytes()
     assert abs(a.width - 1280) < 120 and abs(a.height - 300) < 120

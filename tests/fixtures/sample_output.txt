@@ -1,0 +1,6 @@
+UNITS: millions
+| Line item | 2025 | 2024 | 2023 |
+| Products | 307003 | 294866 | 298085 |
+| Services | 109158 | 96169 | 85200 |
+| Total net sales | 416161 | 391035 | 383285 |
+| Other income/(expense), net | -321 | 269 | -565 |
