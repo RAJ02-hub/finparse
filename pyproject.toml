@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "finparse"
 version = "0.1.0"
 description = "Financial table extraction from images, trained with a verifiable SEC XBRL fact reward"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 # Core = parser + scorer only, so baselines and tests install in seconds.
 dependencies = ["rapidfuzz==3.14.7"]
 
