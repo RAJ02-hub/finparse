@@ -5,6 +5,10 @@
 On 1,707 tables from 39 companies it never saw in training, FinParse recovers **98.3%** of the reported numbers exactly. Its base model gets **72.1%**, and an untrained model twice its size gets **91.9%**. It serves at about **$0.14 per 1,000 pages** on one GPU.
 
 <p align="center">
+  <a href="https://github.com/RAJ02-hub/finparse/actions/workflows/tests.yml"><img src="https://github.com/RAJ02-hub/finparse/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
+</p>
+
+<p align="center">
   <img src="docs/assets/example_table.png" width="720" alt="A rendered 10-K income statement table, the kind of image FinParse reads">
 </p>
 
@@ -48,6 +52,18 @@ So if you screenshot a table from a filing, you get the image **and an exact lab
 2. as a verifiable reward for reinforcement learning (GRPO), through the same scorer used for evaluation.
 
 XBRL is only the training signal. The goal is to read tables in documents that don't have it, such as scans, photos, decks and private-company accounts.
+
+## Research questions
+
+| # | Question | Answer in this repo | Evidence |
+| --- | --- | --- | --- |
+| 1 | Can labels taken for free from SEC XBRL tags teach a 4B vision-language model to read financial tables exactly? | Yes: 72.1% to 98.3% fact accuracy on unseen companies | [Results](#results) |
+| 2 | Does fine-tuning beat simply using a bigger model? | Yes, by +6.4 points over the zero-shot 8B on rendered tables; tied on real photos | [Results](#results) |
+| 3 | Does reinforcement learning with the evaluation scorer as reward add anything after SFT? | Not measurably (+0.11, CI includes 0), because SFT had saturated the reward | [Results](#results) |
+| 4 | Does training on synthetic scan noise transfer to real phone photos? | Slightly negative on synthetic noise, helpful on real photos, but only 30 photos | [Results](#results) |
+| 5 | What does it cost to serve, and does FP8 hurt accuracy? | About $0.14 per 1,000 pages; FP8 accuracy change is −0.04 (CI [−0.20, +0.13]) | [Serving](#results) |
+
+**Assumptions and scope.** XBRL tags are accurate enough to act as labels. Rendered 10-K tables stand in for real documents. Conclusions cover large US filers; scans from private companies, other languages and documents without a units line are untested.
 
 ## How it works
 
@@ -103,7 +119,7 @@ The rendered and degraded test sets have 1,707 tables from 39 held-out companies
 
 ## Quickstart
 
-The scorer has one dependency and installs in seconds:
+The scorer has one dependency; the `[dev]` extra adds what the tests need. Installs in seconds, no GPU:
 
 ```bash
 git clone https://github.com/RAJ02-hub/finparse && cd finparse
@@ -117,6 +133,8 @@ from finparse.score import score
 s = score(model_output_text, record)   # record = one line of the dataset (see docs/contracts.md)
 s.f1, s.reward, s.errors               # errors: Counter of sign / scale / period / row / digit / missing
 ```
+
+A runnable example with a sample table is in [docs/tutorial.md](docs/tutorial.md). Copy `.env.example` to `.env` for the settings the pipeline, demo and baselines read (no secrets are committed).
 
 Heavier stacks are optional extras. Install them into separate environments, because vLLM pins its own PyTorch:
 
@@ -141,11 +159,23 @@ pip install -e ".[demo]"    # Gradio app + MCP server
 | Serving benchmark | `sbatch hpc/bench.sbatch` | 1× A100, vLLM server |
 | Phone-photo test set | `python data/t3_photos.py pick ...` then `ingest ...` | a printer and a phone |
 
-Step-by-step Colab cells are in [docs/colab.md](docs/colab.md). The HPC environment setup is in [hpc/setup.sh](hpc/setup.sh) and [hpc/setup_serve.sh](hpc/setup_serve.sh).
+Hyper-parameters, model versions, prompts and known reproduction limits are in [docs/reproducibility.md](docs/reproducibility.md); data details in [data/README.md](data/README.md). Step-by-step Colab cells are in [docs/colab.md](docs/colab.md). The HPC environment setup is in [hpc/setup.sh](hpc/setup.sh) and [hpc/setup_serve.sh](hpc/setup_serve.sh).
+
+## Compute and cost
+
+| Stage | Hardware | Time |
+| --- | --- | --- |
+| Crawl, extract, render | CPU (laptop or Colab) | about 2 h, mostly rendering |
+| SFT | 1× A100 40GB | about 33 min |
+| GRPO | 1× A100 40GB | about 4.6 h |
+| Evaluation of one system on all test sets | 1× A100, vLLM | minutes (batched) |
+| Serving | 1× A100 40GB | about $0.14 per 1,000 pages (FP8, 16 concurrent) |
+
+Frontier-model baselines (`eval/frontier.py`) bill your own API account and are not needed to run anything else.
 
 ## Demo and MCP tool
 
-- **`demo/app.py`** is a Gradio app that shows FinParse and the base model side by side on held-out tables. Every cell is coloured against the SEC filing: green means correct, red means wrong, grey means not in the filing's table. It runs fully offline from a cached example pack (`demo/make_cache.py`), or live against vLLM servers.
+- **`demo/app.py`** is a Gradio app that shows FinParse and the base model side by side on held-out tables. Every cell is coloured against the SEC filing: green means correct, red means wrong, grey means not in the filing's table. It runs offline from a cached example pack of real test-set outputs (`demo/make_cache.py`, no GPU needed), or live against vLLM servers; if the server is down the page says so instead of crashing. Step-by-step instructions: [docs/tutorial.md](docs/tutorial.md).
 - **`demo/mcp_server.py`** exposes FinParse to any MCP client (Claude Desktop, Claude Code, …) with two tools. `parse_table(image)` returns units and rows. `query_table(image, row, year)` returns one value with the scale applied and the cell it came from.
 
 ## Repository layout
@@ -154,14 +184,18 @@ Step-by-step Colab cells are in [docs/colab.md](docs/colab.md). The HPC environm
 finparse/   format.py   prompt, gold-target renderer, output parser
             score.py    fact-level scorer: the evaluation metric and the GRPO reward
             vlm.py      chat formatting and HF generation helpers
-data/       crawl.py → extract.py → render.py → split.py → augment.py, plus hub.py (HF transfer), t3_photos.py
-train/      sft.py (QLoRA SFT), grpo.py (GRPO), merge.py (LoRA → BF16 for vLLM)
+data/       crawl.py -> extract.py -> render.py -> split.py -> augment.py, plus hub.py (HF transfer), t3_photos.py
+            README.md   data sources, rules, how to rebuild or download
+train/      sft.py (QLoRA SFT), grpo.py (GRPO), merge.py (LoRA -> BF16 for vLLM)
 eval/       run_eval.py (vLLM), stats.py (bootstrap CIs, McNemar), bench.py (latency/throughput/cost),
-            gallery.py and row_errors.py (error analysis)
-demo/       app.py (Gradio), mcp_server.py (MCP), core.py, make_cache.py
+            frontier.py (API baselines), gallery.py and row_errors.py (error analysis)
+demo/       app.py (Gradio), mcp_server.py (MCP), core.py (shared logic), make_cache.py
 hpc/        Slurm jobs and environment setup for NYU HPC
-docs/       contracts.md (dataset and output formats), colab.md (data pipeline on Colab)
-tests/      unit tests for the scorer, extractor, renderer, split and augmentation (34 tests)
+results/    result tables, benchmark and run configs that back this README
+docs/       tutorial.md, architecture.md, reproducibility.md, contracts.md, colab.md,
+            rubric-map.md (course grading map), ta-feedback.md
+tests/      57 tests: scorer, parser, extractor, renderer, split, augmentation, statistics, demo smoke tests
+.env.example   placeholder settings (never commit .env)
 ```
 
 ## Limitations

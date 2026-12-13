@@ -24,8 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from mcp.server.fastmcp import FastMCP  # noqa: E402
 
-from demo.core import call_model, to_structured  # noqa: E402
-from finparse.score import row_similarity  # noqa: E402
+from demo.core import call_model, lookup, to_structured  # noqa: E402
 
 URL = os.environ.get("FINPARSE_URL", "http://localhost:8000/v1")
 MODEL = os.environ.get("FINPARSE_MODEL", "finparse")
@@ -49,16 +48,7 @@ def parse_table(image_path: str) -> dict:
 def query_table(image_path: str, row: str, year: int) -> dict:
     """Look up one number in a financial table image. Fuzzy-matches the row label.
     Returns the value in full units (scale applied), the value as printed, and a citation."""
-    t = _parse(str(Path(image_path).expanduser()))
-    if not t["rows"]:
-        return {"error": "could not read a table from this image"}
-    best = max(t["rows"], key=lambda r: row_similarity(row, r["label"]))
-    sim = row_similarity(row, best["label"])
-    v = best["values"].get(str(year))
-    if v is None:
-        return {"error": f"no value for {year} in row '{best['label']}'", "available_years": list(best["values"])}
-    return {"value": v * (t["scale"] or 1), "as_printed": v, "units": t["units"],
-            "citation": {"row": best["label"], "year": year, "row_match": round(sim, 2)}}
+    return lookup(_parse(str(Path(image_path).expanduser())), row, year)
 
 
 if __name__ == "__main__":
