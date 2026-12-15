@@ -120,6 +120,7 @@ def main(argv=None) -> int:
     ap.add_argument("--n", type=int, default=200, help="tables per set (t3 always uses all 30)")
     ap.add_argument("--max-tokens", type=int, default=16000, help="room for reasoning models' thinking + answer")
     ap.add_argument("--concurrency", type=int, default=4)
+    ap.add_argument("--retries", type=int, default=4, help="attempts per table; 429s back off 60 s, 120 s, ...")
     ap.add_argument("--dry-run", action="store_true", help="print the subset size and 1 request, no API calls")
     a = ap.parse_args(argv)
 
@@ -133,6 +134,9 @@ def main(argv=None) -> int:
             recs = stratified(recs, a.n)
         root = a.data if under_data else a.img_root
         path = out_dir / f"{set_name}.jsonl"
+        if path.exists():  # drop failed calls (empty output) so a re-run retries them
+            kept = [l for l in open(path) if l.strip() and json.loads(l)["output"]]
+            path.write_text("".join(kept))
         done = {json.loads(l)["id"] for l in open(path)} if path.exists() else set()
         todo = [r for r in recs if r["id"] not in done]
         print(f"== {a.name} on {set_name}: {len(recs)} tables, {len(todo)} to do, "
@@ -142,16 +146,23 @@ def main(argv=None) -> int:
 
         def one(r):
             t0 = time.time()
-            for attempt in range(3):
+            for attempt in range(a.retries):
                 try:
                     return r, call(png_bytes(root / r[key])), time.time() - t0
-                except Exception as e:  # rate limits and transient errors: wait and retry, then record as empty
-                    print(f"  {r['id']}: {type(e).__name__}: {str(e)[:200]} (attempt {attempt + 1})", flush=True)
-                    time.sleep(10 * (attempt + 1))
-            return r, "", time.time() - t0
+                except Exception as e:  # rate limits and transient errors: wait and retry
+                    msg = str(e)
+                    print(f"  {r['id']}: {type(e).__name__}: {msg[:160]} (attempt {attempt + 1})", flush=True)
+                    if "per day" in msg.lower() or "PerDay" in msg:
+                        break  # daily quota: retrying today will not help
+                    time.sleep((60 if "429" in msg else 10) * (attempt + 1))
+            return r, None, time.time() - t0  # failed: not written, so a re-run retries it
 
         with open(path, "a") as fh, ThreadPoolExecutor(a.concurrency) as pool:
+            failed = 0
             for k, (r, text, secs) in enumerate(pool.map(one, todo), 1):
+                if text is None:
+                    failed += 1
+                    continue
                 s = score(text, r)
                 fh.write(json.dumps({"id": r["id"], "cik": r["cik"], "set": set_name, "system": a.name,
                                      "model": a.model, "seconds": secs, "output": text,
@@ -159,6 +170,8 @@ def main(argv=None) -> int:
                 fh.flush()
                 if k % 20 == 0:
                     print(f"  {k}/{len(todo)}", flush=True)
+        if failed:
+            print(f"  {failed} tables failed (rate limit or error); run the same command again to retry them", flush=True)
         rows = [json.loads(l) for l in open(path)]
         rec_by = {r["id"]: r for r in recs}   # re-score saved outputs (same scorer, deterministic)
         res = aggregate([score(x["output"], rec_by[x["id"]]) for x in rows if x["id"] in rec_by])
