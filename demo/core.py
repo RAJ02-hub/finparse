@@ -51,6 +51,26 @@ def to_structured(text: str) -> dict:
             "years": [y for y in p.years], "rows": [rows[k] for k in sorted(rows)]}
 
 
+def lookup(table: dict, row: str, year: int) -> dict:
+    """Find one number in a structured table (see to_structured): fuzzy row match, then the year column.
+
+    Returns the value in full units (scale applied), the value as printed, the units word and a
+    citation of the row and year it came from, or {"error": ...} when nothing usable is found.
+    Kept free of any model call so the MCP tool logic can be unit-tested offline.
+    """
+    from finparse.score import row_similarity
+
+    if not table["rows"]:
+        return {"error": "could not read a table from this image"}
+    best = max(table["rows"], key=lambda r: row_similarity(row, r["label"]))
+    sim = row_similarity(row, best["label"])
+    v = best["values"].get(str(year))
+    if v is None:
+        return {"error": f"no value for {year} in row '{best['label']}'", "available_years": list(best["values"])}
+    return {"value": v * (table["scale"] or 1), "as_printed": v, "units": table["units"],
+            "citation": {"row": best["label"], "year": year, "row_match": round(sim, 2)}}
+
+
 def table_html(text: str, record: dict | None = None) -> tuple[str, dict | None]:
     """HTML table of the model's answer. With a gold record, cells are colored:
     green = matches the SEC's XBRL value, red = wrong, grey = not in the gold table.
@@ -98,4 +118,4 @@ def table_html(text: str, record: dict | None = None) -> tuple[str, dict | None]
     return "\n".join(out), metrics
 
 
-__all__ = ["call_model", "to_structured", "table_html", "image_to_data_url", "SCALE_TO_WORD"]
+__all__ = ["call_model", "to_structured", "lookup", "table_html", "image_to_data_url", "SCALE_TO_WORD"]

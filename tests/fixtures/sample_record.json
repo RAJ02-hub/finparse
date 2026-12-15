@@ -1,0 +1,17 @@
+{"id": "EXAMPLE-0000000000-25-000001_t01", "cik": "0000000", "ticker": "EXAMPLE",
+ "fiscal_year": 2025, "split": "test", "image": "img/EXAMPLE_t01.png",
+ "table_scale": 6, "years": [2025, 2024, 2023], "n_rows": 4,
+ "facts": [
+  {"row": "Products", "row_idx": 0, "year": 2025, "shown": 307003.0, "concept": "x:Products", "unit": "USD", "scale": 6},
+  {"row": "Products", "row_idx": 0, "year": 2024, "shown": 294866.0, "concept": "x:Products", "unit": "USD", "scale": 6},
+  {"row": "Products", "row_idx": 0, "year": 2023, "shown": 298085.0, "concept": "x:Products", "unit": "USD", "scale": 6},
+  {"row": "Services", "row_idx": 1, "year": 2025, "shown": 109158.0, "concept": "x:Services", "unit": "USD", "scale": 6},
+  {"row": "Services", "row_idx": 1, "year": 2024, "shown": 96169.0, "concept": "x:Services", "unit": "USD", "scale": 6},
+  {"row": "Services", "row_idx": 1, "year": 2023, "shown": 85200.0, "concept": "x:Services", "unit": "USD", "scale": 6},
+  {"row": "Total net sales", "row_idx": 2, "year": 2025, "shown": 416161.0, "concept": "x:Revenues", "unit": "USD", "scale": 6},
+  {"row": "Total net sales", "row_idx": 2, "year": 2024, "shown": 391035.0, "concept": "x:Revenues", "unit": "USD", "scale": 6},
+  {"row": "Total net sales", "row_idx": 2, "year": 2023, "shown": 383285.0, "concept": "x:Revenues", "unit": "USD", "scale": 6},
+  {"row": "Other income/(expense), net", "row_idx": 3, "year": 2025, "shown": -321.0, "concept": "x:Other", "unit": "USD", "scale": 6},
+  {"row": "Other income/(expense), net", "row_idx": 3, "year": 2024, "shown": 269.0, "concept": "x:Other", "unit": "USD", "scale": 6},
+  {"row": "Other income/(expense), net", "row_idx": 3, "year": 2023, "shown": -565.0, "concept": "x:Other", "unit": "USD", "scale": 6}
+ ]}

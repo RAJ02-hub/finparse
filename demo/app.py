@@ -14,6 +14,7 @@ red = wrong value, grey = a cell the gold table does not have.
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import sys
 import time
@@ -67,7 +68,16 @@ def build(a):
                 outs.append(f"<h3>{name}</h3><p>(no server configured)</p>")
                 continue
             t0 = time.time()
-            text = call_model(img, url, model)
+            try:
+                text = call_model(img, url, model, timeout=60)
+            except ImportError as ex:    # demo extras not installed
+                outs.append(f"<h3>{name}</h3><p style='color:#b00'>Missing package ({html.escape(str(ex))}). "
+                            "Install the demo extras: pip install -e \".[demo]\"</p>")
+                continue
+            except Exception as ex:      # server down, wrong model name, timeout: say so on the page
+                outs.append(f"<h3>{name}</h3><p style='color:#b00'>Could not reach the model server at "
+                            f"{html.escape(url)}: {html.escape(type(ex).__name__)}. Is vLLM running?</p>")
+                continue
             h, _ = table_html(text)
             outs.append(f"<h3>{name}</h3><p>{time.time() - t0:.1f} s</p>{h}")
         return outs[0], outs[1]

@@ -16,3 +16,11 @@ wandb/
 .env
 
 logs/*.out
+
+# generated artefacts: large, rebuilt by the pipeline
+data/rendered/
+runs/
+demo_cache/
+logs/*.log
+# ...but keep the small result files that back the README tables
+!results/*.jsonl
