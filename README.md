@@ -97,6 +97,7 @@ Fact accuracy is the share of SEC-tagged numbers recovered exactly. Brackets are
 | Gemini 3.5 Flash (API), zero-shot* | 93.0 [87.9, 97.0] | – | **90.8** | 88.5%* |
 | **FinParse 4B (SFT)** | **98.3 [97.6, 98.9]** | **98.2** | **81.9** | **85.7%** |
 | FinParse 4B + GRPO | 98.4 [97.6, 99.1] | 98.2 | 82.1 | 85.8% |
+| FinParse 4B, 16-bit LoRA (ablation winner) | **98.8 [98.3, 99.2]** | **98.9** | 85.9 | **87.8%** |
 
 The rendered and degraded test sets have 1,707 tables from 39 held-out companies. The phone-photo set has 30 printed test tables, photographed with a phone. \*Gemini was scored on a stratified 200-table subset of the rendered test set (every test company represented) plus all 30 photos; on those same 200 tables FinParse scores 97.6.
 
@@ -122,7 +123,7 @@ The rendered and degraded test sets have 1,707 tables from 39 held-out companies
 | LR 5e-4 | 33.0M | 30 min | 95.8 | +0.74 [−0.81, +2.56] |
 | + vision-encoder LoRA | 39.3M | 38 min | 95.6 | +0.55 [−0.47, +1.82] |
 
-Only removing QLoRA's 4-bit base helps, and only just clears zero. Rank, learning rate and vision adapters make no detectable difference. Run them with `hpc/ablate.sbatch`.
+Only removing QLoRA's 4-bit base helps. Scored once on the test sets, it beats the QLoRA model on all three: +0.51 rendered (CI [+0.01, +1.04]), +0.71 degraded (CI [+0.15, +1.45]) and +4.0 on phone photos (CI [+0.79, +7.88]). Rank, learning rate and vision adapters make no detectable difference. Run them with `hpc/ablate.sbatch`.
 
 **Serving** (vLLM 0.34, one A100 40GB, $3/GPU-hour)
 

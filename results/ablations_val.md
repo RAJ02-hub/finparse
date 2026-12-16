@@ -34,3 +34,20 @@ Selection is on validation only; the winner is scored once on the test sets.
 | abl-lr1e4 vs sft1 | val | +0.25 | [-0.85, +1.34] | 94 | 66 | 0.032 |
 | abl-lr5e4 vs sft1 | val | +0.74 | [-0.81, +2.56] | 187 | 104 | 1.3e-06 |
 | abl-vision vs sft1 | val | +0.55 | [-0.47, +1.82] | 175 | 113 | 0.00031 |
+
+## Validation winner on the test sets (scored once)
+
+| system | set | tables | fact accuracy | F1 | zero-error tables |
+|---|---|---|---|---|---|
+| sft | test | 1707 | 98.3 [97.6, 98.9] | 0.985 | 85.7 [82.8, 88.5] |
+| abl-lora16 | test | 1707 | 98.8 [98.3, 99.2] | 0.990 | 87.8 [85.3, 89.9] |
+| sft | test_deg | 1707 | 98.2 [97.3, 99.0] | 0.983 | 85.9 [83.4, 88.4] |
+| abl-lora16 | test_deg | 1707 | 98.9 [98.5, 99.2] | 0.990 | 86.4 [84.2, 88.7] |
+| sft | t3 | 30 | 81.9 [69.6, 92.1] | 0.827 | 53.3 [36.7, 70.0] |
+| abl-lora16 | t3 | 30 | 85.9 [74.8, 94.8] | 0.869 | 53.3 [36.7, 70.0] |
+
+| A vs B | set | delta | 95% CI | facts only A right | only B right | McNemar p |
+|---|---|---|---|---|---|---|
+| abl-lora16 vs sft | test | +0.51 | [+0.01, +1.04] | 354 | 130 | 5.2e-25 |
+| abl-lora16 vs sft | test_deg | +0.71 | [+0.15, +1.45] | 367 | 53 | 7.1e-59 |
+| abl-lora16 vs sft | t3 | +4.03 | [+0.79, +7.88] | 42 | 7 | 3.6e-07 |
