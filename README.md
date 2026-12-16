@@ -2,7 +2,7 @@
 
 **A 4B vision-language model that reads financial tables from images, and gets the numbers right: sign, units, year and row. It's trained on answer keys that SEC filings give away for free.**
 
-On 1,707 tables from 39 companies it never saw in training, FinParse recovers **98.3%** of the reported numbers exactly. Its base model gets **72.1%**, and an untrained model twice its size gets **91.9%**. It serves at about **$0.14 per 1,000 pages** on one GPU.
+On 1,707 tables from 39 companies it never saw in training, FinParse recovers **98.3%** of the reported numbers exactly. Its base model gets **72.1%**, and an untrained model twice its size gets **91.9%**. On the same rendered tables it is 4.6 points more accurate than the Gemini 3.5 Flash API, though Gemini is better on real phone photos. It serves at about **$0.14 per 1,000 pages** on one GPU, about 1/50 of the API's cost.
 
 <p align="center">
   <a href="https://github.com/RAJ02-hub/finparse/actions/workflows/tests.yml"><img src="https://github.com/RAJ02-hub/finparse/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
@@ -94,19 +94,35 @@ Fact accuracy is the share of SEC-tagged numbers recovered exactly. Brackets are
 | --- | --- | --- | --- | --- |
 | Qwen3-VL-4B, zero-shot | 72.1 [70.7, 73.4] | 72.5 | 64.1 | 20.0% |
 | Qwen3-VL-8B, zero-shot | 91.9 [90.6, 93.1] | 90.3 | 78.5 | 66.9% |
+| Gemini 3.5 Flash (API), zero-shot* | 93.0 [87.9, 97.0] | – | **90.8** | 88.5%* |
 | **FinParse 4B (SFT)** | **98.3 [97.6, 98.9]** | **98.2** | **81.9** | **85.7%** |
 | FinParse 4B + GRPO | 98.4 [97.6, 99.1] | 98.2 | 82.1 | 85.8% |
 
-The rendered and degraded test sets have 1,707 tables from 39 held-out companies. The phone-photo set has 30 printed test tables, photographed with a phone.
+The rendered and degraded test sets have 1,707 tables from 39 held-out companies. The phone-photo set has 30 printed test tables, photographed with a phone. \*Gemini was scored on a stratified 200-table subset of the rendered test set (every test company represented) plus all 30 photos; on those same 200 tables FinParse scores 97.6.
 
 **What we found**
 
 - **Fine-tuning works: +26.2 points** over the base model, CI [+24.9, +27.7]. The base model's most common failure, skipping rows, almost disappears (1,046 tables → 30), and sign errors go to zero.
+- **Beats a frontier API on filings, loses on photos.** On the same 200 rendered tables FinParse is +4.6 points more accurate than Gemini 3.5 Flash (CI [+1.1, +9.1]); Gemini's main error is wrong units (44 scale errors per 1,000 facts vs 7). On real photos Gemini wins, 90.8 vs 81.9, because it makes no row errors there. Cost: about $7.7 vs $0.14 per 1,000 pages.
 - **Training beats size.** The fine-tuned 4B beats the zero-shot 8B by +6.4 points on rendered tables and +7.9 on degraded ones. On real photos the two are tied.
 - **RL needs headroom.** GRPO added +0.11 points, and the CI includes zero. SFT had already saturated the reward: in 60% of sampled groups all answers scored the same, so the update had no signal.
 - **Test on the real thing.** Synthetic degradation suggested that training on degraded images slightly hurts (−0.56). On real photos it helps (+4.7, borderline with 30 tables).
 - **On photos, values slide one row up.** 115 of 118 row errors on photos are shifts onto a neighbouring row that cascade down the column, because training never showed a tilted grid. FinParse still reads the labels and digits correctly.
 - **FP8 is free.** Accuracy is unchanged (−0.04, CI [−0.20, +0.13]) and throughput rises 40% at batch size 1.
+
+**LoRA variants and hyperparameters** (validation set, 406 tables; one change at a time from SFT; Δ = paired difference with 95% CI)
+
+| Variant | Trainable params | Train time (A100) | Fact accuracy | Δ vs SFT |
+| --- | --- | --- | --- | --- |
+| SFT: QLoRA, rank 16, LR 2e-4 | 33.0M | 33 min | 95.0 | – |
+| **16-bit LoRA** (no 4-bit base) | 33.0M | 30 min | **96.9** | **+1.86 [+0.03, +4.58]** |
+| Rank 8 | 16.5M | 31 min | 95.0 | +0.01 [−1.35, +1.11] |
+| Rank 64 | 132.1M | 33 min | 95.2 | +0.20 [−0.95, +1.88] |
+| LR 1e-4 | 33.0M | 30 min | 95.3 | +0.25 [−0.85, +1.34] |
+| LR 5e-4 | 33.0M | 30 min | 95.8 | +0.74 [−0.81, +2.56] |
+| + vision-encoder LoRA | 39.3M | 38 min | 95.6 | +0.55 [−0.47, +1.82] |
+
+Only removing QLoRA's 4-bit base helps, and only just clears zero. Rank, learning rate and vision adapters make no detectable difference. Run them with `hpc/ablate.sbatch`.
 
 **Serving** (vLLM 0.34, one A100 40GB, $3/GPU-hour)
 
@@ -201,7 +217,8 @@ tests/      57 tests: scorer, parser, extractor, renderer, split, augmentation, 
 ## Limitations
 
 - Training and the main test sets are rendered 10-K HTML from large US filers. The real-world evidence is 30 phone photos, so those intervals are wide (about ±11 points).
-- No frontier-API, OCR-pipeline or no-XBRL-document baselines yet.
+- The frontier baseline is one API model (Gemini 3.5 Flash) on a 200-table subset. No OCR-pipeline or hand-labelled non-XBRL-document baselines yet.
+- Ablations change one factor at a time on a small validation set (12 companies).
 - One wrong `UNITS` word zeroes a whole table. That is harsh but correct for finance, and it exposed a data-filter bug: some crops didn't show "(in millions)" because the visibility check matched the word in a footnote.
 - XBRL labels are filer-tagged, not perfect, and the extraction uses heuristics. Each training configuration was run with a single seed.
 

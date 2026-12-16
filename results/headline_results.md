@@ -25,4 +25,5 @@ Copied from the project README (the team's final evaluation). Regenerate the ful
 - Fine-tuning gains +26.2 points over the base model (95% CI [+24.9, +27.7]); GRPO's +0.11 has an interval that includes zero, so it is not distinguishable from SFT here.
 - Phone-photo intervals are about ±11 points (30 tables); treat differences between systems there as suggestive.
 - Each configuration was trained once (single seed).
-- Not yet measured: frontier-API baselines (`eval/frontier.py` is ready), OCR pipelines, documents without XBRL.
+- Frontier baseline (Gemini 3.5 Flash, 200-table subset + photos): see [frontier.md](frontier.md). LoRA-variant and hyperparameter ablations: see [ablations_val.md](ablations_val.md). Full test tables: [results.md](results.md).
+- Not yet measured: OCR pipelines, hand-labelled documents without XBRL.

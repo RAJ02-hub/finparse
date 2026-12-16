@@ -50,12 +50,9 @@ Suggested two-minute demo: pick one table where the base model drops a minus sig
 | Related work and critical analysis | not in the repo: write in the report (TEDS and edit-distance metrics, table-structure models, OCR pipelines, general VLMs, frontier APIs) |
 | Alignment with the revised proposal and TA feedback | [ta-feedback](ta-feedback.md) (fill in) |
 
-## Still open before submission
+## Status at submission (Dec 15, 2026)
 
-These need information only the team has:
-
-1. Fill in [`ta-feedback.md`](ta-feedback.md).
-2. Run `make results` on the cluster and commit the files it copies into `results/` (the headline numbers are already there, the full intervals, ablations, benchmark file and per-run configs are not).
-3. Run `eval/gallery.py` and commit a few failure examples for the report.
-4. Decide on a licence file (none is included).
-5. Optional baselines the README lists as missing: a frontier model (`eval/frontier.py`) and an OCR pipeline.
+- Feedback documented in [`ta-feedback.md`](ta-feedback.md).
+- Full test tables, frontier baseline and ablations are in [`results/`](../results/) ([results.md](../results/results.md), [frontier.md](../results/frontier.md), [ablations_val.md](../results/ablations_val.md)).
+- Licence: MIT ([`LICENSE`](../LICENSE)).
+- Not done: an OCR-pipeline baseline and a hand-labelled non-XBRL test set (see the report's Limitations).
