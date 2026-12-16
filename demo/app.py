@@ -2,7 +2,7 @@
 
 Two ways to run it:
   * offline (works anywhere, no GPU): examples from demo/make_cache.py
-        python demo/app.py --cache demo_cache
+        python demo/app.py --cache demo/sample_pack     (ships with the repo)
   * live: also parse new uploads with vLLM servers running FinParse (and optionally the base model)
         python demo/app.py --cache demo_cache --ours-url http://localhost:8000/v1 --ours-model runs/grpo1/merged \
                            [--base-url http://localhost:8001/v1 --base-model Qwen/Qwen3-VL-4B-Instruct]

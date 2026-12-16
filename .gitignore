@@ -24,3 +24,7 @@ demo_cache/
 logs/*.log
 # ...but keep the small result files that back the README tables
 !results/*.jsonl
+
+# the small example pack the demo ships with
+!demo/sample_pack/img/
+!demo/sample_pack/examples.jsonl

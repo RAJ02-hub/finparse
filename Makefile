@@ -57,4 +57,4 @@ results:      ## copy small result files from runs/ into results/ (after make st
 	-for d in runs/*/; do [ -d "$$d" ] || continue; n=$$(basename $$d); [ -f $$d/config.json ] && mkdir -p results/configs/$$n && cp $$d/config.json results/configs/$$n/; done
 
 demo:         ## offline demo from a cached example pack
-	python demo/app.py --cache demo_cache
+	python demo/app.py --cache demo/sample_pack

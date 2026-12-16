@@ -191,7 +191,7 @@ Frontier-model baselines (`eval/frontier.py`) bill your own API account and are 
 
 ## Demo and MCP tool
 
-- **`demo/app.py`** is a Gradio app that shows FinParse and the base model side by side on held-out tables. Every cell is coloured against the SEC filing: green means correct, red means wrong, grey means not in the filing's table. It runs offline from a cached example pack of real test-set outputs (`demo/make_cache.py`, no GPU needed), or live against vLLM servers; if the server is down the page says so instead of crashing. Step-by-step instructions: [docs/tutorial.md](docs/tutorial.md).
+- **`demo/app.py`** is a Gradio app that shows FinParse and the base model side by side on held-out tables. Every cell is coloured against the SEC filing: green means correct, red means wrong, grey means not in the filing's table. It runs offline straight after cloning, from `demo/sample_pack/`: 12 held-out test tables with both models' saved outputs, including 2 that FinParse gets wrong (`pip install -e ".[demo]" && python demo/app.py --cache demo/sample_pack`, no GPU needed; rebuild with `demo/make_cache.py`), or live against vLLM servers; if the server is down the page says so instead of crashing. Step-by-step instructions: [docs/tutorial.md](docs/tutorial.md).
 - **`demo/mcp_server.py`** exposes FinParse to any MCP client (Claude Desktop, Claude Code, …) with two tools. `parse_table(image)` returns units and rows. `query_table(image, row, year)` returns one value with the scale applied and the cell it came from.
 
 ## Repository layout

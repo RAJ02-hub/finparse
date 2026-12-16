@@ -51,7 +51,11 @@ cp .env.example .env           # set FINPARSE_URL and FINPARSE_MODEL
 python demo/app.py --ours-url $FINPARSE_URL --ours-model $FINPARSE_MODEL \
                    --base-url http://localhost:8001/v1 --base-model Qwen/Qwen3-VL-4B-Instruct
 
-# offline (no GPU): browse real test-set outputs, coloured against the SEC filing
+# offline, works right after cloning (no GPU, no server): 12 real held-out test tables
+# with the base model's and FinParse's saved outputs, including 2 tables FinParse gets wrong
+python demo/app.py --cache demo/sample_pack
+
+# rebuild that pack from your own evaluation runs
 python demo/make_cache.py --data $D --img-root $D/rendered --runs runs/eval --ours grpo --out demo_cache
 python demo/app.py --cache demo_cache
 ```
